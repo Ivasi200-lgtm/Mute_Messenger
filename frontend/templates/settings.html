@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mute - Настройки</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-color: #121212; --card-bg-color: #1e1e1e; --text-color: #ffffff; --text-secondary: #aaaaaa;
+            --divider-color: #333333; --accent-color: #b57ee5; --accent-hover: #9b5bc6; --switch-active: #4caf50;
+        }
+        body.light-theme {
+            --bg-color: #f5f5f7; --card-bg-color: #ffffff; --text-color: #000000; --text-secondary: #555555;
+            --divider-color: #e0e0e0; --accent-color: #9b5bc6; --accent-hover: #7a42a0; --switch-active: #34c759;
+        }
+        body { margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-color); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; transition: 0.3s; }
+        .settings-card { background-color: var(--card-bg-color); padding: 30px; border-radius: 15px; width: 450px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 20px; }
+        .header { display: flex; justify-content: space-between; align-items: center; }
+        .header h2 { margin: 0; }
+        .back-btn { background: none; border: none; color: var(--accent-color); cursor: pointer; font-size: 16px; font-weight: bold; }
+        .back-btn:hover { color: var(--accent-hover); text-decoration: underline; }
+        .settings-section { display: flex; flex-direction: column; }
+
+        .setting-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 0; border-bottom: 1px solid var(--divider-color); transition: 0.2s;}
+        /* Эффект наведения для кликабельных пунктов */
+        .setting-item.clickable:hover { background-color: rgba(181, 126, 229, 0.05); cursor: pointer; padding-left: 10px; border-radius: 8px;}
+
+        .setting-label { display: flex; flex-direction: column; }
+        .setting-title { font-weight: bold; font-size: 16px; }
+        .setting-subtitle { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+
+        .switch { position: relative; display: inline-block; width: 52px; height: 28px; }
+        .switch input { display: none; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #767680; transition: .3s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 24px; width: 24px; left: 2px; bottom: 2px; background-color: white; transition: .3s; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+        input:checked + .slider { background-color: var(--switch-active); }
+        input:checked + .slider:before { transform: translateX(24px); }
+    </style>
+</head>
+<body class="dark-theme">
+
+    <div class="settings-card">
+        <div class="header">
+            <h2>Настройки</h2>
+            <button class="back-btn" onclick="window.location.href='/'">← В чаты</button>
+        </div>
+
+        <div class="settings-section">
+
+            <div class="setting-item clickable" onclick="window.location.href='/profile'">
+                <div class="setting-label">
+                    <div class="setting-title">Редактировать профиль</div>
+                    <div class="setting-subtitle">Имя, о себе, номер телефона</div>
+                </div>
+                <i class="fas fa-chevron-right" style="color: var(--text-secondary);"></i>
+            </div>
+
+            <div class="setting-item">
+                <div class="setting-label">
+                    <div class="setting-title">Светлая тема</div>
+                    <div class="setting-subtitle">Включить светлое оформление</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="theme-toggle" onchange="toggleTheme(this)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+             <div class="setting-item clickable" onclick="logout()" style="margin-top: 20px;">
+                <div class="setting-label">
+                    <div class="setting-title" style="color: #ff5252;">Выйти из аккаунта</div>
+                    <div class="setting-subtitle">Завершить сеанс на этом устройстве</div>
+                </div>
+                <i class="fas fa-sign-out-alt" style="color: #ff5252;"></i>
+            </div>
+
+
+        </div>
+    </div>
+
+    <script>
+        // --- ЗАЩИТА АВТОРИЗАЦИЕЙ ---
+if (!localStorage.getItem('mute_auth_token')) {
+    window.location.href = '/auth';
+}
+
+        window.onload = async function() {
+            try {
+                const response = await fetch('/api/profile');
+                const data = await response.json();
+                const themeToggle = document.getElementById('theme-toggle');
+                if (data.theme === 'light') {
+                    document.body.classList.add('light-theme'); document.body.classList.remove('dark-theme');
+                    themeToggle.checked = true;
+                } else {
+                    document.body.classList.remove('light-theme'); document.body.classList.add('dark-theme');
+                    themeToggle.checked = false;
+                }
+            } catch (error) { console.error("Ошибка загрузки темы"); }
+        };
+
+        async function toggleTheme(toggleElement) {
+            const selectedTheme = toggleElement.checked ? 'light' : 'dark';
+            if (selectedTheme === 'light') { document.body.classList.add('light-theme'); document.body.classList.remove('dark-theme'); }
+            else { document.body.classList.remove('light-theme'); document.body.classList.add('dark-theme'); }
+
+            try { await fetch('/api/settings/theme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: selectedTheme }) }); }
+            catch (error) { console.error("Ошибка сохранения темы"); }
+        }
+
+         function logout() {
+            if(confirm("Вы уверены, что хотите выйти? Вам понадобятся 12 слов для возвращения.")) {
+                localStorage.removeItem('mute_auth_token');
+                window.location.href = '/auth';
+            }
+        }
+    </script>
+</body>
+</html>

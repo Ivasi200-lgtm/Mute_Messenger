@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mute - Авторизация</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-color: #121212; --card-bg-color: #1e1e1e; --text-color: #ffffff; --text-secondary: #aaaaaa;
+            --accent-color: #b57ee5; --accent-hover: #9b5bc6; --numpad-bg: #2d2d30;
+        }
+        body { margin: 0; background-color: var(--bg-color); color: var(--text-color); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+
+        .auth-container { width: 100%; max-width: 400px; padding: 30px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+
+        .logo { font-size: 50px; margin-bottom: 10px; color: var(--accent-color); }
+        h1 { margin: 0 0 10px 0; font-size: 28px; }
+        p.subtitle { color: var(--text-secondary); font-size: 14px; margin-bottom: 30px; line-height: 1.5; }
+
+        /* Экраны (Скрываем ненужные) */
+        .screen { display: none; width: 100%; flex-direction: column; align-items: center;}
+        .screen.active { display: flex; }
+
+        /* Кнопки */
+        .btn { width: 100%; padding: 15px; border-radius: 12px; border: none; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; margin-bottom: 10px; }
+        .btn-primary { background-color: var(--accent-color); color: white; }
+        .btn-primary:hover { background-color: var(--accent-hover); }
+        .btn-secondary { background-color: transparent; border: 1px solid var(--accent-color); color: var(--accent-color); }
+        .btn-secondary:hover { background-color: rgba(181, 126, 229, 0.1); }
+
+        /* ПИНКОД */
+        .pin-display { display: flex; gap: 15px; margin-bottom: 30px; }
+        .pin-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--accent-color); transition: 0.2s; }
+        .pin-dot.filled { background-color: var(--accent-color); }
+
+        /* Клавиатура (Numpad) */
+        .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; width: 100%; max-width: 280px; }
+        .num-key { width: 70px; height: 70px; border-radius: 50%; background-color: var(--numpad-bg); display: flex; justify-content: center; align-items: center; font-size: 24px; font-weight: bold; cursor: pointer; margin: 0 auto; transition: 0.1s; user-select: none;}
+        .num-key:active { transform: scale(0.9); background-color: var(--accent-color); }
+        .num-key.empty { background: transparent; cursor: default; }
+
+        /* 12 СЛОВ */
+        .seed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-bottom: 20px; }
+        .seed-word { background-color: var(--numpad-bg); padding: 10px; border-radius: 8px; font-size: 16px; display: flex; align-items: center; gap: 10px; border: 1px solid #333;}
+        .seed-num { color: var(--accent-color); font-size: 12px; font-weight: bold; width: 20px;}
+
+        .warning-box { background-color: rgba(255, 82, 82, 0.1); border-left: 3px solid #ff5252; padding: 15px; border-radius: 8px; margin-bottom: 20px; text-align: left; }
+        .warning-box p { margin: 0; font-size: 13px; color: #ffcccc; line-height: 1.4; }
+
+        /* Восстановление (Текстовое поле) */
+        textarea.seed-input { width: 100%; height: 100px; background-color: var(--numpad-bg); border: 1px solid #333; border-radius: 12px; color: white; padding: 15px; font-size: 15px; outline: none; resize: none; margin-bottom: 20px; font-family: monospace;}
+        textarea.seed-input:focus { border-color: var(--accent-color); }
+
+    </style>
+</head>
+<body>
+
+    <div class="auth-container">
+        <div id="screen-start" class="screen active">
+            <i class="fas fa-comment-slash logo"></i>
+            <h1>Mute</h1>
+            <p class="subtitle">Приватный мессенджер нового поколения.<br>Никаких логинов, паролей и сбора данных.</p>
+
+            <button class="btn btn-primary" onclick="startCreation()">Создать аккаунт</button>
+            <button class="btn btn-secondary" onclick="startRecovery()">У меня уже есть аккаунт</button>
+        </div>
+
+        <div id="screen-pin" class="screen">
+            <h1 id="pin-title">Придумайте пинкод</h1>
+            <p class="subtitle">Он нужен для быстрого входа в приложение</p>
+
+            <div class="pin-display" id="pin-display">
+                <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+            </div>
+
+            <div class="numpad">
+                <div class="num-key" onclick="pressPin('1')">1</div><div class="num-key" onclick="pressPin('2')">2</div><div class="num-key" onclick="pressPin('3')">3</div>
+                <div class="num-key" onclick="pressPin('4')">4</div><div class="num-key" onclick="pressPin('5')">5</div><div class="num-key" onclick="pressPin('6')">6</div>
+                <div class="num-key" onclick="pressPin('7')">7</div><div class="num-key" onclick="pressPin('8')">8</div><div class="num-key" onclick="pressPin('9')">9</div>
+                <div class="num-key empty"></div><div class="num-key" onclick="pressPin('0')">0</div><div class="num-key" onclick="pressPin('back')"><i class="fas fa-backspace"></i></div>
+            </div>
+        </div>
+
+        <div id="screen-seed" class="screen">
+            <h1>Секретная фраза</h1>
+
+            <div class="warning-box">
+                <p><strong>ВНИМАНИЕ:</strong> Запишите или запомните эти 12 слов на английском. Они вам пригодятся для восстановления аккаунта. Если вы их потеряете, доступ к перепискам восстановить будет невозможно.</p>
+            </div>
+
+            <div class="seed-grid" id="seed-grid">
+                </div>
+
+            <button class="btn btn-secondary" onclick="copySeed()"><i class="fas fa-copy"></i> Скопировать слова</button>
+            <button class="btn btn-primary" onclick="finishAuth()">Я записал(а), войти в Mute</button>
+        </div>
+
+        <div id="screen-recover" class="screen">
+            <h1>Восстановление</h1>
+            <p class="subtitle">Введите ваши 12 секретных слов через пробел</p>
+
+            <textarea class="seed-input" id="recover-input" placeholder="word1 word2 word3..."></textarea>
+
+            <button class="btn btn-primary" onclick="submitRecovery()">Далее</button>
+            <button class="btn btn-secondary" style="margin-top: 10px; border: none;" onclick="showScreen('start')">Отмена</button>
+        </div>
+    </div>
+
+    <script>
+         let currentPin = "";
+        let authMode = "create"; // 'create', 'login', или 'recover'
+        let generatedSeed = [];
+        let generatedPublicKey = "";
+
+        // При загрузке страницы проверяем, есть ли у нас сохраненный ключ на устройстве
+        window.onload = function() {
+            const savedKey = localStorage.getItem('mute_pub_key');
+            if (savedKey) {
+                // Если ключ есть, значит человек уже регистрировался на этом устройстве, просим просто пин-код
+                authMode = "login";
+                document.getElementById('pin-title').innerText = "Введите пинкод";
+                showScreen('pin');
+            }
+        }
+
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById('screen-' + screenId).classList.add('active');
+        }
+
+        function startCreation() {
+            authMode = "create";
+            currentPin = "";
+            updatePinDisplay();
+            document.getElementById('pin-title').innerText = "Придумайте пинкод";
+            showScreen('pin');
+        }
+
+        function startRecovery() {
+            authMode = "recover";
+            document.getElementById('recover-input').value = "";
+            showScreen('recover');
+        }
+
+        async function submitRecovery() {
+            const words = document.getElementById('recover-input').value.trim().toLowerCase().split(/\s+/);
+            if (words.length !== 12) {
+                alert("Ошибка: Необходимо ввести ровно 12 слов.");
+                return;
+            }
+
+            // Отправляем слова на сервер для проверки
+            try {
+                const res = await fetch('/api/auth/recover', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ seed: words.join(" ") })
+                });
+                const data = await res.json();
+
+                if (res.ok) {
+                    // Успех! Сервер вернул наш публичный ключ
+                    localStorage.setItem('mute_pub_key', data.public_key);
+                    localStorage.setItem('mute_auth_token', 'true');
+                    window.location.href = '/'; // Входим в чаты
+                } else {
+                    alert(data.detail || "Фраза не подходит. Такой аккаунт не найден.");
+                }
+            } catch (e) {
+                alert("Ошибка связи с сервером.");
+            }
+        }
+
+        function pressPin(key) {
+            if (key === 'back') {
+                currentPin = currentPin.slice(0, -1);
+            } else {
+                if (currentPin.length < 4) currentPin += key;
+            }
+            updatePinDisplay();
+
+            if (currentPin.length === 4) {
+                setTimeout(() => {
+                    if (authMode === "create") {
+                        generateKeysFromServer();
+                    } else if (authMode === "login") {
+                        loginToServer();
+                    }
+                }, 300);
+            }
+        }
+
+        function updatePinDisplay() {
+            const dots = document.querySelectorAll('.pin-dot');
+            dots.forEach((dot, index) => {
+                if (index < currentPin.length) dot.classList.add('filled');
+                else dot.classList.remove('filled');
+            });
+        }
+
+        async function loginToServer() {
+            const savedKey = localStorage.getItem('mute_pub_key');
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pin: currentPin, public_key: savedKey })
+                });
+
+                if (res.ok) {
+                    localStorage.setItem('mute_auth_token', 'true');
+                    window.location.href = '/';
+                } else {
+                    alert("Неверный пинкод!");
+                    currentPin = "";
+                    updatePinDisplay();
+                }
+            } catch (e) { alert("Ошибка сервера."); }
+        }
+
+        async function generateKeysFromServer() {
+            try {
+                const res = await fetch('/api/auth/generate');
+                const data = await res.json();
+
+                generatedSeed = data.seed;
+                generatedPublicKey = data.public_key;
+
+                const grid = document.getElementById('seed-grid');
+                grid.innerHTML = "";
+                generatedSeed.forEach((word, index) => {
+                    grid.innerHTML += `<div class="seed-word"><span class="seed-num">${index + 1}</span> ${word}</div>`;
+                });
+
+                showScreen('seed');
+            } catch (e) { alert("Ошибка связи с сервером."); }
+        }
+
+        function copySeed() {
+            navigator.clipboard.writeText(generatedSeed.join(" ")).then(() => {
+                alert("12 слов скопированы в буфер обмена!");
+            });
+        }
+
+        async function finishAuth() {
+            // Отправляем Пин, 12 слов и Публичный ключ на сервер, чтобы создать аккаунт
+            try {
+                const res = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pin: currentPin, seed: generatedSeed.join(" "), public_key: generatedPublicKey })
+                });
+
+                if (res.ok) {
+                    // Запоминаем свой ключ на этом устройстве
+                    localStorage.setItem('mute_pub_key', generatedPublicKey);
+                    localStorage.setItem('mute_auth_token', 'true');
+                    window.location.href = '/';
+                } else {
+                    alert("Произошла ошибка при регистрации.");
+                }
+            } catch (e) { alert("Ошибка сервера."); }
+        }
+    </script>
+</body>
+</html>

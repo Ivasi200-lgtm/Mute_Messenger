@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mute Web</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        /* --- CSS ПЕРЕМЕННЫЕ --- */
+        :root {
+            --bg-color: #121212; --card-bg-color: #1e1e1e; --sidebar-bg: #1e1e1e;
+            --text-color: #ffffff; --text-secondary: #aaaaaa; --divider-color: #333333;
+            --chat-item-hover: #2d2d30; --profile-hover: #2d2d30; --accent-color: #b57ee5;
+            --accent-hover: #9b5bc6; --msg-me-bg: #b57ee5; --msg-other-bg: #2d2d30;
+            --input-bg: #2d2d30; --input-btn-bg: #2c2c2e; --input-btn-text: #8e8e93;
+            --input-btn-hover: #3a3a3c; --ctx-menu-bg: #2d2d30;
+            --selection-overlay: rgba(181, 126, 229, 0.1);
+        }
+
+        body.light-theme {
+            --bg-color: #f5f5f7; --card-bg-color: #ffffff; --sidebar-bg: #ffffff;
+            --text-color: #000000; --text-secondary: #555555; --divider-color: #e0e0e0;
+            --chat-item-hover: #f1f1f1; --profile-hover: #f1f1f1; --accent-color: #9b5bc6;
+            --accent-hover: #7a42a0; --msg-me-bg: #9b5bc6; --msg-other-bg: #e5e5ea;
+            --input-bg: #f0f0f0; --input-btn-bg: #e5e5ea; --input-btn-text: #000000;
+            --input-btn-hover: #d1d1d6; --ctx-menu-bg: #ffffff;
+            --selection-overlay: rgba(155, 91, 198, 0.1);
+        }
+
+        body { margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-color); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; height: 100vh; overflow: hidden; transition: 0.3s;}
+
+        /* --- САЙДБАР И ПОИСК --- */
+        .sidebar { width: 300px; background-color: var(--sidebar-bg); border-right: 1px solid var(--divider-color); display: flex; flex-direction: column; z-index: 10; transition: width 0.3s; }
+        .profile-section { padding: 15px 20px; border-bottom: 1px solid var(--divider-color); display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: 0.2s; }
+        .profile-section:hover { background-color: var(--profile-hover); }
+        .profile-main-info { display: flex; align-items: center; gap: 15px; }
+        .avatar { font-size: 35px; }
+        .username-container { display: flex; flex-direction: column; }
+        .username { font-size: 16px; font-weight: bold; }
+        .status { font-size: 12px; color: var(--accent-color); }
+        .settings-btn { background: none; border: none; color: var(--text-secondary); font-size: 18px; cursor: pointer; padding: 5px; border-radius: 50%; transition: 0.2s; display: flex; justify-content: center; align-items: center; }
+        .settings-btn:hover { color: var(--text-color); transform: rotate(30deg); }
+
+        .search-container { padding: 10px 15px; background-color: var(--sidebar-bg); }
+        .search-bar { background-color: var(--input-bg); border-radius: 20px; padding: 8px 15px; display: flex; align-items: center; gap: 10px; border: 1px solid transparent; transition: 0.2s; }
+        .search-bar:focus-within { border-color: var(--accent-color); }
+        .search-bar i { color: var(--text-secondary); font-size: 14px; }
+        .search-bar input { border: none; background: transparent; color: var(--text-color); outline: none; width: 100%; font-size: 14px; }
+
+        .chat-list { flex-grow: 1; overflow-y: auto; }
+        .chat-item { padding: 12px 15px; border-bottom: 1px solid var(--divider-color); display: flex; align-items: center; gap: 15px; cursor: pointer; transition: 0.2s; }
+        .chat-item:hover, .chat-item.active { background-color: var(--chat-item-hover); }
+        .chat-item-avatar { font-size: 28px; }
+        .chat-item-name { font-weight: bold; font-size: 15px; }
+
+        /* --- ЧАТ --- */
+        .chat-area { flex-grow: 1; display: flex; flex-direction: column; background-color: var(--bg-color); position: relative; overflow: hidden; z-index: 1;}
+        .empty-state { flex-grow: 1; display: flex; justify-content: center; align-items: center; color: var(--text-secondary); font-size: 18px; }
+        .active-chat-container { display: none; flex-direction: column; height: 100%; width: 100%; transition: width 0.3s; position: relative;}
+
+        .chat-header { padding: 10px 20px; background-color: var(--sidebar-bg); border-bottom: 1px solid var(--divider-color); display: flex; align-items: center; justify-content: space-between; cursor: pointer; z-index: 10;}
+        .chat-header:hover { background-color: var(--profile-hover); }
+        .chat-header-main { display: flex; align-items: center; }
+        .back-btn { background: none; border: none; color: var(--text-secondary); font-size: 20px; cursor: pointer; padding: 0; margin-right: 15px; transition: 0.2s;}
+        .back-btn:hover { color: var(--text-color); }
+        .chat-header-info { display: flex; flex-direction: column; margin-left: 15px; }
+        .chat-header-name { font-size: 16px; font-weight: bold; }
+        .chat-header-status.online { color: var(--accent-color); font-size: 12px;}
+
+        .pinned-bar { display: none; padding: 8px 20px; background-color: var(--sidebar-bg); border-bottom: 1px solid var(--divider-color); align-items: center; justify-content: space-between; z-index: 9; cursor: pointer; transition: 0.2s; }
+        .pinned-bar:hover { background-color: var(--profile-hover); }
+        .pd-content-wrapper { display: flex; align-items: center; gap: 10px; flex-grow: 1; overflow: hidden; }
+        .pd-icon { color: var(--accent-color); font-size: 14px; }
+        .pinned-text-info { display: flex; flex-direction: column; overflow: hidden; }
+        .pd-label-text { font-size: 12px; color: var(--accent-color); font-weight: bold; }
+        .pd-message-preview { font-size: 14px; color: var(--text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .unpin-btn { background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 18px; padding: 5px;}
+        .unpin-btn:hover { color: #ff5252; }
+
+        .messages { flex-grow: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; z-index: 2; position: relative;}
+        .message-wrapper { display: flex; align-items: flex-end; gap: 10px; width: 100%; position: relative;}
+        .message-wrapper.me { justify-content: flex-end; }
+        .message-wrapper.other { justify-content: flex-start; }
+
+        .selection-check { display: none; color: var(--accent-color); background-color: white; border-radius: 50%; font-size: 22px; cursor: pointer; margin-right: 5px; transition: transform 0.2s; box-shadow: 0 0 0 1px var(--divider-color); }
+        body.dark-theme .selection-check { background-color: #2c2c2e; box-shadow: none;}
+        .message-wrapper.selected .selection-check { background-color: white; color: var(--accent-color); box-shadow: none; }
+
+        .message-bubble {
+            padding: 8px 14px; border-radius: 15px; max-width: 60%; font-size: 15px; transition: 0.2s; position: relative;
+            word-wrap: break-word; overflow-wrap: break-word; white-space: pre-wrap; line-height: 1.4;
+        }
+        .message-bubble.me { background-color: var(--msg-me-bg); color: #ffffff; border-bottom-right-radius: 4px; }
+        .message-bubble.other { background-color: var(--msg-other-bg); color: var(--text-color); border-bottom-left-radius: 4px; }
+
+        /* --- НОВОЕ: ДИЗАЙН ОТВЕТА ВНУТРИ ПУЗЫРЯ (КАК НА СКРИНЕ) --- */
+        .in-bubble-reply {
+            background-color: rgba(0, 0, 0, 0.15);
+            border-left: 3px solid var(--accent-color);
+            border-radius: 4px 8px 8px 4px;
+            padding: 6px 10px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        body.light-theme .in-bubble-reply { background-color: rgba(0, 0, 0, 0.05); }
+        body.light-theme .message-bubble.me .in-bubble-reply { background-color: rgba(255, 255, 255, 0.2); border-color: #ffffff; }
+        .message-bubble.me .in-bubble-reply-name { color: #ffffff; }
+
+        .in-bubble-reply-name { color: var(--accent-color); font-size: 13px; font-weight: bold; }
+        .in-bubble-reply-text { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.9;}
+
+        .fwd-label { font-size: 12px; color: var(--accent-color); margin-bottom: 5px; font-style: italic; }
+        .message-bubble.me .fwd-label { color: #ffffff; opacity: 0.9;}
+
+        .typing { color: var(--text-secondary); font-style: italic; font-size: 13px; margin-bottom: 10px; display: none; z-index: 1;}
+
+        .reactions-container { display: flex; gap: 5px; position: absolute; bottom: -10px; pointer-events: auto; }
+        .message-wrapper.me .reactions-container { right: 15px; }
+        .message-wrapper.other .reactions-container { left: 15px; }
+        .message-reaction { background-color: var(--ctx-menu-bg); border: 1px solid var(--divider-color); padding: 3px 6px; border-radius: 10px; font-size: 13px; cursor: pointer; transition: 0.2s; }
+        .message-reaction:hover { transform: scale(1.1); background-color: var(--profile-hover); }
+
+        body.selection-mode .sidebar { width: 0; padding: 0; overflow: hidden; border: none; }
+        body.selection-mode .selection-check { display: flex; }
+        body.selection-mode .message-bubble { cursor: pointer; pointer-events: none; }
+        body.selection-mode .message-wrapper { cursor: pointer; padding: 2px 10px; border-radius: 10px; transition: 0.2s;}
+        body.selection-mode .message-wrapper:hover { background-color: rgba(255,255,255,0.05); }
+        body.selection-mode .message-wrapper.selected { background-color: var(--selection-overlay); }
+        body.selection-mode .reactions-container { display: none !important; }
+
+        .selection-toolbar { display: none; padding: 10px 20px; background-color: var(--sidebar-bg); justify-content: space-between; align-items: center; z-index: 10; }
+        body.selection-mode .selection-toolbar { display: flex; }
+        .st-info { display: flex; flex-direction: column; gap: 2px; }
+        .st-count { font-size: 16px; font-weight: bold; color: var(--accent-color);}
+        .st-actions { display: flex; gap: 15px; }
+        .st-btn { background: none; border: none; color: var(--text-color); font-size: 20px; cursor: pointer; padding: 10px; transition: 0.2s; }
+        .st-btn:hover { color: var(--accent-color); }
+        .st-btn.delete { color: #ff5252; }
+
+        .input-area { padding: 10px 20px 20px 20px; background-color: var(--bg-color); display: flex; flex-direction: column; gap: 5px; z-index: 5;}
+        .reply-preview-bar { display: none; padding: 5px 10px; border-left: 3px solid var(--accent-color); align-items: center; justify-content: space-between; margin-bottom: 5px; background: transparent; }
+        .rp-content-wrapper { display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+        .rp-label-text { font-size: 13px; color: var(--accent-color); font-weight: bold; }
+        .rp-message-preview { font-size: 14px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cancel-reply-btn { background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 20px; padding: 5px;}
+        .cancel-reply-btn:hover { color: var(--text-color); }
+
+        .input-row { display: flex; gap: 10px; width: 100%; align-items: center; }
+        input[type="text"] { flex-grow: 1; padding: 12px 20px; border-radius: 20px; border: none; background-color: var(--input-bg); color: var(--text-color); font-size: 15px; outline: none; }
+        button.send-btn { width: 42px; height: 42px; border-radius: 50%; border: none; background-color: var(--accent-color); color: #ffffff; font-size: 16px; cursor: pointer; display: flex; justify-content: center; align-items: center; transition: 0.2s;}
+        button.send-btn:hover { background-color: var(--accent-hover); transform: scale(1.05);}
+        body.selection-mode .input-area { display: none !important; }
+
+        /* ВСПЛЫВАЮЩИЕ МЕНЮ И РЕАКЦИИ */
+        .reaction-strip { background-color: var(--ctx-menu-bg); padding: 8px 12px; border-radius: 20px; display: flex; gap: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); z-index: 1000; position: absolute; display: none; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+        .reaction-strip.open { display: flex; opacity: 1; pointer-events: auto; }
+        .reaction-btn { font-size: 24px; cursor: pointer; transition: 0.2s; }
+        .reaction-btn:hover { transform: scale(1.3); }
+
+        .context-menu { display: none; position: absolute; background-color: var(--ctx-menu-bg); border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); z-index: 1000; width: 220px; padding: 8px 0; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+        .context-menu.open { display: block; opacity: 1; pointer-events: auto; }
+        .menu-item { padding: 10px 15px; cursor: pointer; display: flex; align-items: center; gap: 15px; color: var(--text-color); transition: 0.2s; font-size: 15px; }
+        .menu-item:hover { background-color: rgba(255,255,255,0.05); }
+        .menu-item-icon { font-size: 18px; width: 20px; text-align: center; color: var(--text-color); }
+        .menu-item.delete { color: #ff5252; }
+        .menu-item.delete .menu-item-icon { color: #ff5252; }
+
+        body.selection-mode .context-menu { display: none !important; }
+        body.selection-mode .reaction-strip { display: none !important; }
+
+        /* Модалка профиля и пересылки */
+        .search-modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0,0,0,0.7); z-index: 2000; justify-content: center; align-items: center; }
+        .search-modal-overlay.open { display: flex; }
+
+        .profile-card { background-color: var(--card-bg-color); width: 350px; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); overflow: hidden; display: flex; flex-direction: column; }
+        .pc-header { background: linear-gradient(135deg, #6a1b9a, #4a148c); padding: 30px 20px 20px; display: flex; flex-direction: column; align-items: center; position: relative; }
+        .pc-avatar { font-size: 80px; background: #333; border-radius: 50%; width: 100px; height: 100px; display: flex; justify-content: center; align-items: center; border: 3px solid rgba(255,255,255,0.2); margin-bottom: 15px; }
+        .pc-name { font-size: 24px; font-weight: bold; color: #fff; margin-bottom: 5px; }
+        .pc-tag { font-size: 15px; color: rgba(255,255,255,0.7); }
+        .pc-body { padding: 0; }
+        .pc-info-block { padding: 15px 20px; border-bottom: 1px solid var(--divider-color); }
+        .pc-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 5px; text-transform: lowercase; }
+        .pc-value { font-size: 16px; color: var(--text-color); word-break: break-word;}
+        .close-btn { position: absolute; top: 15px; left: 15px; background: rgba(0,0,0,0.3); border: none; color: white; border-radius: 50%; width: 35px; height: 35px; font-size: 20px; cursor: pointer; transition: 0.2s;}
+        .close-btn:hover { background: rgba(0,0,0,0.5); }
+        .sm-action-btn { position: absolute; top: 15px; right: 15px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 8px 15px; border-radius: 20px; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: 0.2s;}
+        .sm-action-btn:hover { background: rgba(0,0,0,0.5); }
+
+        .fm-header { padding: 15px 20px; border-bottom: 1px solid var(--divider-color); display: flex; justify-content: space-between; align-items: center; background-color: var(--card-bg-color);}
+        .fm-title { font-size: 18px; font-weight: bold; }
+        .fm-chat-list { flex-grow: 1; overflow-y: auto; background-color: var(--card-bg-color); height: 300px; }
+        .fm-chat-item { padding: 12px 20px; display: flex; align-items: center; gap: 15px; cursor: pointer; border-bottom: 1px solid var(--divider-color); transition: 0.2s; }
+        .fm-chat-item:hover { background-color: var(--chat-item-hover); }
+        .fm-item-avatar { font-size: 24px; }
+        .fm-item-name { font-size: 14px; font-weight: bold; color: var(--text-color); }
+    </style>
+</head>
+<body class="dark-theme">
+
+    <div class="sidebar">
+        <div class="profile-section" onclick="window.open('/view_profile', '_blank')">
+            <div class="profile-main-info">
+                <div class="avatar">👤</div>
+                <div class="username-container">
+                    <div class="username" id="ui-username">Загрузка...</div>
+                    <div class="status">Настройки профиля</div>
+                </div>
+            </div>
+            <button class="settings-btn" onclick="event.stopPropagation(); window.location.href='/settings'">
+                <i class="fas fa-cog"></i>
+            </button>
+        </div>
+
+        <div class="search-container">
+            <div class="search-bar">
+                <i class="fas fa-search"></i>
+                <input type="text" id="search-input" placeholder="Поиск">
+            </div>
+        </div>
+
+        <div class="chat-list" id="chat-list-container"></div>
+    </div>
+
+    <div class="chat-area">
+        <div id="empty-state" class="empty-state">Выберите чат и начните общение</div>
+
+        <div id="active-chat" class="active-chat-container">
+            <div class="chat-header">
+                <div class="chat-header-main">
+                    <button class="back-btn" onclick="closeChat(event)"><i class="fas fa-arrow-left"></i></button>
+                    <div class="chat-item-avatar" id="header-avatar">🤖</div>
+                    <div class="chat-header-info">
+                        <div class="chat-header-name" id="header-name">Имя чата</div>
+                        <div class="chat-header-status online" id="header-status">В сети</div>
+                    </div>
+                </div>
+                <button class="st-btn" id="exit-selection-btn" style="display: none; font-size: 16px; font-weight: bold; padding: 0;" onclick="exitSelectionMode()">Отмена</button>
+            </div>
+
+            <div class="pinned-bar" id="pinned-bar" onclick="jumpToPinnedMessage()">
+                <div class="pd-content-wrapper">
+                    <i class="fas fa-thumbtack pd-icon"></i>
+                    <div class="pinned-text-info">
+                        <div class="pd-label-text">Закрепленное сообщение</div>
+                        <div class="pd-message-preview" id="pd-message-preview">Загрузка...</div>
+                    </div>
+                </div>
+                <button class="unpin-btn" onclick="event.stopPropagation(); unpinMessage()">×</button>
+            </div>
+
+            <div class="messages" id="chat-box">
+                <div id="typing-indicator" class="typing">Печатает...</div>
+            </div>
+
+            <div class="selection-toolbar" id="selection-toolbar">
+                <div class="st-actions">
+                    <button class="st-btn delete" onclick="deleteSelectedMessages()"><i class="fas fa-trash"></i></button>
+                </div>
+                <div class="st-info"><div class="st-count" id="selection-count">1</div></div>
+                <div class="st-actions">
+                    <button class="st-btn" onclick="forwardSelectedMessages()"><i class="fas fa-share"></i></button>
+                </div>
+            </div>
+
+            <div class="input-area" id="input-area">
+                <div class="reply-preview-bar" id="reply-preview-bar">
+                    <div class="rp-content-wrapper">
+                        <div class="reply-text-info">
+                            <div class="rp-label-text" id="rp-label-text">В ответ</div>
+                            <div class="rp-message-preview" id="rp-message-preview">Текст...</div>
+                        </div>
+                    </div>
+                    <button class="cancel-reply-btn" onclick="cancelReply()">×</button>
+                </div>
+                <div class="input-row">
+                    <i class="fas fa-paperclip" style="color: var(--text-secondary); font-size: 20px; cursor: pointer; padding: 0 10px;"></i>
+                    <input type="text" id="message-input" placeholder="Написать сообщение..." onkeypress="handleKeyPress(event)">
+                    <button class="send-btn" onclick="sendMessage()"><i class="fas fa-arrow-up"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="reaction-strip" id="reaction-strip">
+        <span class="reaction-btn" onclick="addReaction('👍')">👍</span>
+        <span class="reaction-btn" onclick="addReaction('❤️')">❤️</span>
+        <span class="reaction-btn" onclick="addReaction('🔥')">🔥</span>
+        <span class="reaction-btn" onclick="addReaction('😂')">😂</span>
+        <span class="reaction-btn" onclick="addReaction('😢')">😢</span>
+        <span class="reaction-btn" onclick="addReaction('🙏')">🙏</span>
+    </div>
+
+    <div class="context-menu" id="context-menu">
+        <div class="menu-item" onclick="handleMenuClick('Reply')"><i class="fas fa-reply menu-item-icon"></i> Ответить</div>
+        <div class="menu-item" onclick="handleMenuClick('Copy')"><i class="fas fa-copy menu-item-icon"></i> Скопировать</div>
+        <div class="menu-item" onclick="handleMenuClick('Pin')"><i class="fas fa-thumbtack menu-item-icon"></i> Закрепить</div>
+        <div class="menu-item select" onclick="handleMenuClick('Select')"><i class="fas fa-check-circle menu-item-icon"></i> Выбрать</div>
+        <div class="menu-item delete" onclick="handleMenuClick('Delete')"><i class="fas fa-trash menu-item-icon"></i> Удалить</div>
+        <div class="menu-item" onclick="handleMenuClick('Forward')"><i class="fas fa-share menu-item-icon"></i> Переслать</div>
+    </div>
+
+    <div class="search-modal-overlay" id="search-modal-overlay" onclick="closeSearchModal()">
+        <div class="profile-card" onclick="event.stopPropagation()">
+            <div class="pc-header">
+                <button class="close-btn" onclick="closeSearchModal()">×</button>
+                <button class="sm-action-btn" onclick="startChatWithFound()"><i class="fas fa-comment-dots"></i> Написать</button>
+                <div class="pc-avatar">👤</div>
+                <div class="pc-name" id="sm-name">Загрузка...</div>
+                <div class="pc-tag" id="sm-tag">@tag</div>
+            </div>
+            <div class="pc-body">
+                <div class="pc-info-block"><div class="pc-label">мобильный</div><div class="pc-value" id="sm-phone">...</div></div>
+                <div class="pc-info-block"><div class="pc-label">о себе</div><div class="pc-value" id="sm-bio">...</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="search-modal-overlay" id="forward-modal-overlay" onclick="closeForwardModal()">
+        <div class="profile-card" onclick="event.stopPropagation()" style="height: 400px; padding-bottom: 0;">
+            <div class="fm-header">
+                <div class="fm-title">Переслать...</div>
+                <button class="close-btn" style="position: static;" onclick="closeForwardModal()">×</button>
+            </div>
+            <div class="fm-chat-list" id="fm-chat-list"></div>
+        </div>
+    </div>
+
+    <script>
+        if (!localStorage.getItem('mute_auth_token')) { window.location.href = '/auth'; }
+
+        let currentChatId = null;
+        let activeMenuMessageData = null;
+        let replyTargetMessageData = null;
+        let pinnedMessageId = null;
+        let isSelectionMode = false;
+        let selectedMessagesIds = [];
+        let foundUserPubKey = null;
+
+        window.onload = async function() {
+            try {
+                const response = await fetch('/api/profile');
+                const profileData = await response.json();
+                document.getElementById('ui-username').innerText = profileData.username;
+                if (profileData.theme === 'light') { document.body.classList.add('light-theme'); document.body.classList.remove('dark-theme'); }
+                else { document.body.classList.add('dark-theme'); document.body.classList.remove('light-theme'); }
+            } catch (error) { console.error("Ошибка загрузки профиля"); }
+            loadChats();
+        };
+
+        const searchInput = document.getElementById('search-input');
+        searchInput.addEventListener('keypress', async (e) => {
+            if (e.key === 'Enter') {
+                const query = searchInput.value.trim();
+                if(!query) return;
+                try {
+                    const res = await fetch(`/api/users/search/${query}`);
+                    if(res.ok) {
+                        const user = await res.json();
+                        foundUserPubKey = user.public_key;
+                        document.getElementById('sm-name').innerText = user.username;
+                        document.getElementById('sm-tag').innerText = `@${user.public_key}`;
+                        document.getElementById('sm-phone').innerText = user.phone;
+                        document.getElementById('sm-bio').innerText = user.bio || "Нет описания";
+                        document.getElementById('search-modal-overlay').classList.add('open');
+                    } else { alert("Пользователь не найден."); }
+                } catch(err) { console.error(err); }
+            }
+        });
+
+        function closeSearchModal() { document.getElementById('search-modal-overlay').classList.remove('open'); }
+
+        async function startChatWithFound() {
+            if(!foundUserPubKey) return;
+            const res = await fetch('/api/chats/create', {
+                method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({target_pub_key: foundUserPubKey})
+            });
+            closeSearchModal(); searchInput.value = ''; await loadChats();
+        }
+
+        async function loadChats() {
+            const res = await fetch('/api/chats');
+            const chats = await res.json();
+            const container = document.getElementById('chat-list-container');
+            container.innerHTML = '';
+            chats.forEach(chat => {
+                const chatDiv = document.createElement('div');
+                chatDiv.className = 'chat-item';
+                chatDiv.onclick = () => openChat(chat.id, chat.name, chat.avatar, chat.status);
+                chatDiv.innerHTML = `<div class="chat-item-avatar">${chat.avatar}</div><div class="chat-item-name">${chat.name}</div>`;
+                container.appendChild(chatDiv);
+            });
+        }
+
+        async function openChat(id, name, avatar, status) {
+            hideContextMenu(); currentChatId = id;
+            document.getElementById('empty-state').style.display = 'none';
+            document.getElementById('active-chat').style.display = 'flex';
+            document.getElementById('header-name').innerText = name;
+            document.getElementById('header-avatar').innerText = avatar;
+            unpinMessage();
+
+            const res = await fetch(`/api/chats/${id}/messages`);
+            const messages = await res.json();
+
+            const chatBox = document.getElementById('chat-box');
+            const typing = document.getElementById('typing-indicator');
+            chatBox.innerHTML = ''; chatBox.appendChild(typing);
+
+            messages.forEach(msg => appendMessage(msg.text, msg.sender, msg.id, msg.reactions));
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function appendMessage(text, senderClass, msgId, reactions = []) {
+            const chatBox = document.getElementById('chat-box');
+            const typing = document.getElementById('typing-indicator');
+
+            const wrapperDiv = document.createElement('div');
+            wrapperDiv.id = `wrapper-${msgId}`;
+            wrapperDiv.className = `message-wrapper ${senderClass}`;
+
+            const checkIcon = document.createElement('i');
+            checkIcon.className = 'fas fa-check-circle selection-check';
+            wrapperDiv.appendChild(checkIcon);
+
+            const msgBubble = document.createElement('div');
+            msgBubble.id = `msg-${msgId}`;
+            msgBubble.className = `message-bubble ${senderClass}`;
+
+            // Сохраняем исходный текст (невидимо) для функции пересылки/копирования
+            msgBubble.setAttribute('data-raw-text', text);
+
+            // --- МАГИЯ ОФОРМЛЕНИЯ ОТВЕТОВ И ПЕРЕСЫЛОК ---
+            const replyRegex = /^\[REPLY\|(.*?)\|(.*?)\]([\s\S]*)$/;
+            const fwdRegex = /^\[FORWARD\|(.*?)\]([\s\S]*)$/;
+
+            const replyMatch = text.match(replyRegex);
+            const fwdMatch = text.match(fwdRegex);
+
+            if (replyMatch) {
+                // Это ответ. Рисуем красивый фиолетовый блок внутри пузыря
+                const replyDiv = document.createElement('div');
+                replyDiv.className = 'in-bubble-reply';
+                replyDiv.innerHTML = `<div class="in-bubble-reply-name">${replyMatch[1]}</div><div class="in-bubble-reply-text">${replyMatch[2]}</div>`;
+                msgBubble.appendChild(replyDiv);
+                msgBubble.appendChild(document.createTextNode(replyMatch[3]));
+            } else if (fwdMatch) {
+                // Это пересланное сообщение
+                const fwdDiv = document.createElement('div');
+                fwdDiv.className = 'fwd-label';
+                fwdDiv.innerHTML = `<i class="fas fa-share"></i> Переслано от: ${fwdMatch[1]}`;
+                msgBubble.appendChild(fwdDiv);
+                msgBubble.appendChild(document.createTextNode(fwdMatch[2]));
+            } else {
+                msgBubble.innerText = text;
+            }
+
+            wrapperDiv.addEventListener('contextmenu', function(e) { e.preventDefault(); if(!isSelectionMode) showContextMenu(e, msgId, text, msgBubble); });
+            wrapperDiv.onclick = (e) => handleBubbleClick(e, msgId);
+            wrapperDiv.appendChild(msgBubble);
+
+            const reactionsArea = document.createElement('div');
+            reactionsArea.id = `reactions-${msgId}`;
+            reactionsArea.className = 'reactions-container';
+            reactionsArea.oncontextmenu = (e) => e.stopPropagation();
+
+            if(reactions) {
+                reactions.forEach(emoji => {
+                    const reactionSpan = document.createElement('span');
+                    reactionSpan.className = 'message-reaction';
+                    reactionSpan.innerText = emoji;
+                    reactionSpan.onclick = () => toggleReactionOnServer(msgId, emoji);
+                    reactionsArea.appendChild(reactionSpan);
+                });
+            }
+
+            wrapperDiv.appendChild(reactionsArea);
+            chatBox.insertBefore(wrapperDiv, typing);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function closeChat(event) {
+            if(event) event.stopPropagation();
+            hideContextMenu(); exitSelectionMode(); cancelReply();
+            currentChatId = null;
+            document.getElementById('active-chat').style.display = 'none';
+            document.getElementById('empty-state').style.display = 'flex';
+        }
+
+        async function sendMessage() {
+            if (!currentChatId) return;
+            const inputField = document.getElementById('message-input');
+            const text = inputField.value.trim();
+            if (text === "") return;
+
+            let fullText = text;
+            if (replyTargetMessageData) {
+                // Очищаем оригинальный текст от старых [REPLY] и [FORWARD], чтобы не было вложенностей
+                const quotedRaw = replyTargetMessageData.element.getAttribute('data-raw-text') || replyTargetMessageData.text;
+                const quotedTextClean = quotedRaw.replace(/^\[REPLY\|.*?\|.*?\]/, '').replace(/^\[FORWARD\|.*?\]/, '').trim();
+                const shortQuote = quotedTextClean.length > 40 ? quotedTextClean.substring(0, 37) + '...' : quotedTextClean;
+
+                const isMe = document.getElementById(`wrapper-${replyTargetMessageData.id}`).classList.contains('me');
+                const replyName = isMe ? document.getElementById('ui-username').innerText : document.getElementById('header-name').innerText;
+
+                fullText = `[REPLY|${replyName}|${shortQuote}]${text}`;
+                cancelReply();
+            }
+
+            inputField.value = '';
+            document.getElementById('typing-indicator').style.display = 'block';
+            const chatBox = document.getElementById('chat-box');
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            const res = await fetch(`/api/chats/${currentChatId}/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: fullText }) });
+            const data = await res.json();
+
+            document.getElementById('typing-indicator').style.display = 'none';
+            if (res.ok) {
+                appendMessage(data.message.text, 'me', data.message.id, []);
+                if (data.bot_reply) { appendMessage(data.bot_reply.text, 'other', data.bot_reply.id, []); }
+            }
+        }
+
+        function handleKeyPress(event) { if (event.key === 'Enter') sendMessage(); }
+
+        // --- ЛОГИКА МЕНЮ ---
+        document.addEventListener('click', hideContextMenu);
+        document.getElementById('chat-box').addEventListener('scroll', hideContextMenu);
+
+        function hideContextMenu() { document.getElementById('context-menu').classList.remove('open'); document.getElementById('reaction-strip').classList.remove('open'); }
+
+        function showContextMenu(e, msgId, msgText, msgElement) {
+            hideContextMenu();
+            activeMenuMessageData = { id: msgId, text: msgText, element: msgElement };
+
+            const menu = document.getElementById('context-menu');
+            const reactions = document.getElementById('reaction-strip');
+            let x = e.clientX; let y = e.clientY;
+
+            if (x + 230 > window.innerWidth) x = window.innerWidth - 230;
+            if (y + 300 > window.innerHeight) y = window.innerHeight - 300;
+            if (y - 55 < 0) y = 60;
+
+            reactions.style.left = `${x}px`; reactions.style.top = `${y - 55}px`; reactions.classList.add('open');
+            menu.style.left = `${x}px`; menu.style.top = `${y}px`; menu.classList.add('open');
+        }
+
+        function handleMenuClick(action) {
+            hideContextMenu(); const data = activeMenuMessageData;
+            switch (action) {
+                case 'Reply': prepareReply(data); break;
+                case 'Copy': copyToClipboard(data.element.getAttribute('data-raw-text')); break;
+                case 'Pin': pinMessage(data); break;
+                case 'Delete': deleteMessageById(data.id); break;
+                case 'Select': enterSelectionMode(); toggleSelection(data.id); break;
+                case 'Forward': openForwardModal(data); break;
+            }
+            activeMenuMessageData = null;
+        }
+
+        function prepareReply(messageData) {
+            replyTargetMessageData = messageData;
+            const bar = document.getElementById('reply-preview-bar');
+
+            const rawText = messageData.element.getAttribute('data-raw-text') || messageData.text;
+            const cleanText = rawText.replace(/^\[REPLY\|.*?\|.*?\]/, '').replace(/^\[FORWARD\|.*?\]/, '').trim();
+            document.getElementById('rp-message-preview').innerText = cleanText.length > 40 ? cleanText.substring(0, 37) + '...' : cleanText;
+
+            const isMe = document.getElementById(`wrapper-${messageData.id}`).classList.contains('me');
+            document.getElementById('rp-label-text').innerText = isMe ? `В ответ ${document.getElementById('ui-username').innerText}` : `В ответ ${document.getElementById('header-name').innerText}`;
+
+            bar.style.display = 'flex'; document.getElementById('message-input').focus();
+        }
+
+        function cancelReply() { replyTargetMessageData = null; document.getElementById('reply-preview-bar').style.display = 'none'; }
+
+        function copyToClipboard(rawText) {
+            const cleanText = rawText.replace(/^\[REPLY\|.*?\|.*?\]/, '').replace(/^\[FORWARD\|.*?\]/, '').trim();
+            navigator.clipboard.writeText(cleanText).then(() => { alert("Текст скопирован!"); });
+        }
+
+        function pinMessage(messageData) {
+            pinnedMessageId = messageData.id;
+            const rawText = messageData.element.getAttribute('data-raw-text') || messageData.text;
+            const cleanText = rawText.replace(/^\[REPLY\|.*?\|.*?\]/, '').replace(/^\[FORWARD\|.*?\]/, '').trim();
+            document.getElementById('pd-message-preview').innerText = cleanText;
+            document.getElementById('pinned-bar').style.display = 'flex';
+        }
+
+        function unpinMessage() { pinnedMessageId = null; document.getElementById('pinned-bar').style.display = 'none'; }
+
+        function jumpToPinnedMessage() {
+            if(!pinnedMessageId) return; const target = document.getElementById(`msg-${pinnedMessageId}`);
+            if(target) { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); target.parentElement.style.backgroundColor = 'var(--selection-overlay)'; setTimeout(() => target.parentElement.style.backgroundColor = '', 1000); }
+        }
+
+        async function deleteMessageById(msgId) {
+            const wrapper = document.getElementById(`wrapper-${msgId}`);
+            if(wrapper && confirm("Удалить сообщение?")) { wrapper.remove(); await fetch(`/api/chats/${currentChatId}/messages/${msgId}`, { method: 'DELETE' }); }
+        }
+
+        function enterSelectionMode() {
+            isSelectionMode = true; document.body.classList.add('selection-mode');
+            document.getElementById('header-name').style.display = 'none'; document.getElementById('header-avatar').style.display = 'none'; document.getElementById('header-status').style.display = 'none'; document.getElementById('exit-selection-btn').style.display = 'block';
+            selectedMessagesIds = [];
+        }
+
+        function exitSelectionMode() {
+            if(!isSelectionMode) return; isSelectionMode = false; document.body.classList.remove('selection-mode');
+            document.getElementById('header-name').style.display = 'block'; document.getElementById('header-avatar').style.display = 'block'; document.getElementById('header-status').style.display = 'block'; document.getElementById('exit-selection-btn').style.display = 'none';
+            document.querySelectorAll('.message-wrapper').forEach(w => w.classList.remove('selected'));
+        }
+
+        function handleBubbleClick(e, msgId) { if(!isSelectionMode) return; e.stopPropagation(); toggleSelection(msgId); }
+
+        function toggleSelection(msgId) {
+            if(!isSelectionMode) return; const wrapper = document.getElementById(`wrapper-${msgId}`); if(!wrapper) return;
+            const index = selectedMessagesIds.indexOf(msgId);
+            if (index === -1) { selectedMessagesIds.push(msgId); wrapper.classList.add('selected'); } else { selectedMessagesIds.splice(index, 1); wrapper.classList.remove('selected'); }
+            updateSelectionToolbar();
+        }
+
+        function updateSelectionToolbar() {
+            const count = selectedMessagesIds.length; if(count === 0) { exitSelectionMode(); return; }
+            document.getElementById('selection-count').innerText = count;
+        }
+
+        async function deleteSelectedMessages() {
+            if (confirm(`Удалить ${selectedMessagesIds.length} сообщений?`)) {
+                for(let msgId of selectedMessagesIds) { const w = document.getElementById(`wrapper-${msgId}`); if(w) w.remove(); await fetch(`/api/chats/${currentChatId}/messages/${msgId}`, { method: 'DELETE' }); }
+                exitSelectionMode();
+            }
+        }
+
+        // --- ЛОГИКА НАСТОЯЩЕЙ ПЕРЕСЫЛКИ СООБЩЕНИЙ ---
+        async function openForwardModal(singleMessageData = null) {
+            const fmList = document.getElementById('fm-chat-list');
+            fmList.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-secondary);">Загрузка чатов...</div>';
+            document.getElementById('forward-modal-overlay').classList.add('open');
+
+            // Достаем РЕАЛЬНЫЕ чаты из базы
+            const res = await fetch('/api/chats');
+            const chats = await res.json();
+            fmList.innerHTML = '';
+
+            chats.forEach(chat => {
+                const fmDiv = document.createElement('div');
+                fmDiv.className = 'fm-chat-item';
+                // Передаем chat.id вместо имени, чтобы бэкенд знал куда отправить
+                fmDiv.onclick = () => forwardToChat(chat.id, chat.name, singleMessageData);
+                fmDiv.innerHTML = `<div class="fm-item-avatar">${chat.avatar}</div><div class="fm-item-name">${chat.name}</div>`;
+                fmList.appendChild(fmDiv);
+            });
+        }
+
+        function closeForwardModal() { document.getElementById('forward-modal-overlay').classList.remove('open'); }
+
+        async function forwardToChat(targetChatId, chatName, singleMessageData) {
+            closeForwardModal();
+            let textsToForward = [];
+
+            // Собираем сырые тексты сообщений
+            if (singleMessageData) {
+                textsToForward.push(singleMessageData.element.getAttribute('data-raw-text') || singleMessageData.text);
+            } else if (isSelectionMode) {
+                // Собираем все выделенные по порядку (сверху вниз)
+                const wrappers = document.querySelectorAll('.message-wrapper.selected');
+                wrappers.forEach(w => {
+                    const msgId = w.id.replace('wrapper-', '');
+                    const bubble = document.getElementById(`msg-${msgId}`);
+                    if(bubble) textsToForward.push(bubble.getAttribute('data-raw-text'));
+                });
+                exitSelectionMode();
+            }
+
+            if (textsToForward.length === 0) return;
+
+            const myName = document.getElementById('ui-username').innerText;
+
+            // Отправляем каждое сообщение на сервер
+            for (let rawText of textsToForward) {
+                // Стираем старые реплаи и пересылки, чтобы не было "бутерброда"
+                let cleanText = rawText.replace(/^\[REPLY\|.*?\|.*?\]/, '').replace(/^\[FORWARD\|.*?\]/, '').trim();
+                let fwdText = `[FORWARD|${myName}]${cleanText}`;
+
+                await fetch(`/api/chats/${targetChatId}/messages`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: fwdText })
+                });
+            }
+
+            alert(`Сообщения пересланы в чат: ${chatName}`);
+
+            // Если мы переслали в тот же чат, где сейчас находимся - обновляем его
+            if (targetChatId === currentChatId) {
+                const name = document.getElementById('header-name').innerText;
+                const avatar = document.getElementById('header-avatar').innerText;
+                openChat(currentChatId, name, avatar, 'В сети');
+            }
+        }
+
+        async function addReaction(emoji) {
+            hideContextMenu(); if(!activeMenuMessageData) return;
+            const msgId = activeMenuMessageData.id; await toggleReactionOnServer(msgId, emoji);
+            activeMenuMessageData = null;
+        }
+
+        async function toggleReactionOnServer(msgId, emoji) {
+            const container = document.getElementById(`reactions-${msgId}`); if(!container) return;
+            const existing = Array.from(container.children).find(r => r.innerText === emoji);
+            if (existing) { existing.remove(); } else {
+                const reactionSpan = document.createElement('span'); reactionSpan.className = 'message-reaction'; reactionSpan.innerText = emoji;
+                reactionSpan.onclick = () => toggleReactionOnServer(msgId, emoji); container.appendChild(reactionSpan);
+            }
+            await fetch(`/api/chats/${currentChatId}/messages/${msgId}/react`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji: emoji }) });
+        }
+    </script>
+</body>
+</html>

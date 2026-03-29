@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mute - Редактирование</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        :root {
+            --bg-color: #121212; --card-bg-color: #1e1e1e; --text-color: #ffffff; --text-secondary: #aaaaaa;
+            --divider-color: #333333; --accent-color: #b57ee5; --accent-hover: #9b5bc6; --input-bg: #2d2d30;
+            --switch-active: #4caf50; /* Зеленый цвет для переключателя */
+        }
+        body.light-theme {
+            --bg-color: #f5f5f7; --card-bg-color: #ffffff; --text-color: #000000; --text-secondary: #555555;
+            --divider-color: #e0e0e0; --accent-color: #9b5bc6; --accent-hover: #7a42a0; --input-bg: #ffffff;
+            --switch-active: #34c759;
+        }
+
+        body { margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-color); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; transition: 0.3s; }
+        .profile-card { background-color: var(--card-bg-color); padding: 30px; border-radius: 15px; width: 400px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 15px; }
+        .header { display: flex; justify-content: space-between; align-items: center; }
+        .header h2 { margin: 0; font-size: 20px;}
+        .back-btn { background: none; border: none; color: var(--accent-color); cursor: pointer; font-size: 16px; font-weight: bold; }
+        .back-btn:hover { color: var(--accent-hover); text-decoration: underline; }
+        .avatar-section { text-align: center; font-size: 60px; margin-bottom: -10px; }
+        .tag-display { text-align: center; color: var(--text-secondary); font-family: monospace; font-size: 14px; margin-bottom: 10px;}
+        .input-group { display: flex; flex-direction: column; gap: 5px; }
+        label { font-size: 14px; color: var(--text-secondary); }
+        input[type="text"] { padding: 10px; border-radius: 8px; border: 1px solid var(--divider-color); background-color: var(--input-bg); color: var(--text-color); outline: none; }
+
+        /* ИСПРАВЛЕНИЕ: Новый дизайн блока с переключателем приватности */
+        .privacy-toggle { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; }
+        .privacy-text { font-size: 14px; color: var(--text-secondary); }
+
+        /* --- СТИЛИ КРАСИВОГО ПЕРЕКЛЮЧАТЕЛЯ (ИЗ НАСТРОЕК) --- */
+        .switch { position: relative; display: inline-block; width: 52px; height: 28px; }
+        .switch input { display: none; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #767680; transition: .3s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 24px; width: 24px; left: 2px; bottom: 2px; background-color: white; transition: .3s; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+        input:checked + .slider { background-color: var(--switch-active); }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+        /* Кнопка сохранения со стрелочкой */
+        .save-btn { margin-top: 20px; width: 42px; height: 42px; border-radius: 50%; border: none; background-color: #2d2d30; cursor: pointer; display: flex; justify-content: center; align-items: center; transition: 0.2s; align-self: center; font-size: 0; color: transparent; }
+        .save-btn:hover { background-color: var(--accent-color); transform: scale(1.05); }
+        .save-btn i { color: var(--accent-color); font-size: 16px; visibility: visible; }
+        .save-btn:hover i { color: #ffffff; }
+
+    </style>
+</head>
+<body class="dark-theme">
+
+    <div class="profile-card">
+        <div class="header">
+            <h2>Редактирование</h2>
+            <button class="back-btn" onclick="window.location.href='/settings'">← Назад</button>
+        </div>
+
+        <div class="avatar-section">👤</div>
+        <div class="tag-display" id="user-tag">Загрузка...</div>
+
+        <div class="input-group">
+            <label>Имя (Никнейм)</label>
+            <input type="text" id="inp-username" placeholder="Ваше имя">
+        </div>
+
+        <div class="input-group">
+            <label>О себе</label>
+            <input type="text" id="inp-bio" placeholder="Пара слов о вас">
+        </div>
+
+        <div class="input-group">
+            <label>Номер телефона</label>
+            <input type="text" id="inp-phone" placeholder="+7 (999) 000-00-00">
+
+            <div class="privacy-toggle">
+                <span class="privacy-text">Показывать номер другим пользователям</span>
+                <label class="switch">
+                    <input type="checkbox" id="chk-phone-visible">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <button class="save-btn" onclick="saveProfile()">
+            <i class="fas fa-arrow-up"></i> Сохранить
+        </button>
+    </div>
+
+    <script>
+        // --- ЗАЩИТА АВТОРИЗАЦИЕЙ ---
+if (!localStorage.getItem('mute_auth_token')) {
+    window.location.href = '/auth';
+}
+
+        window.onload = async function() {
+            try {
+                const response = await fetch('/api/profile');
+                const data = await response.json();
+
+                if (data.theme === 'light') { document.body.classList.add('light-theme'); document.body.classList.remove('dark-theme'); }
+
+                document.getElementById('user-tag').innerText = data.tag;
+                document.getElementById('inp-username').value = data.username;
+                document.getElementById('inp-bio').value = data.bio;
+                document.getElementById('inp-phone').value = data.phone;
+                // Галочка внутри тумблера будет проставлена (и он станет зеленым), если настройка была включена
+                document.getElementById('chk-phone-visible').checked = data.phone_visible;
+            } catch (error) { console.error("Ошибка загрузки профиля"); }
+        };
+
+        async function saveProfile() {
+            const profileData = {
+                username: document.getElementById('inp-username').value,
+                bio: document.getElementById('inp-bio').value,
+                phone: document.getElementById('inp-phone').value,
+                phone_visible: document.getElementById('chk-phone-visible').checked
+            };
+
+            try {
+                const response = await fetch('/api/profile/update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(profileData)
+                });
+                if (response.ok) { alert("Сохранено!"); window.location.href='/settings'; }
+            } catch (error) { alert("Ошибка сохранения"); }
+        }
+    </script>
+</body>
+</html>

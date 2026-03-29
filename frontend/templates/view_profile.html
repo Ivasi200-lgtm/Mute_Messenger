@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой профиль</title>
+    <style>
+        /* Темная тема по умолчанию */
+        :root {
+            --bg-color: #121212; --card-bg-color: #1e1e1e;
+            --text-color: #ffffff; --text-secondary: #aaaaaa;
+            --divider-color: #333333; --accent-color: #b57ee5;
+        }
+        body.light-theme {
+            --bg-color: #f5f5f7; --card-bg-color: #ffffff;
+            --text-color: #000000; --text-secondary: #555555;
+            --divider-color: #e0e0e0; --accent-color: #9b5bc6;
+        }
+        body { margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-color); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; transition: 0.3s; }
+
+        .profile-card { background-color: var(--card-bg-color); width: 380px; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); overflow: hidden; display: flex; flex-direction: column; }
+
+        .pc-header { background: linear-gradient(135deg, #6a1b9a, #4a148c); padding: 30px 20px 20px; display: flex; flex-direction: column; align-items: center; position: relative; }
+        .pc-avatar { font-size: 80px; background: #333; border-radius: 50%; width: 100px; height: 100px; display: flex; justify-content: center; align-items: center; border: 3px solid rgba(255,255,255,0.2); margin-bottom: 15px; }
+        .pc-name { font-size: 24px; font-weight: bold; color: #fff; margin-bottom: 5px; }
+        .pc-tag { font-size: 15px; color: rgba(255,255,255,0.7); }
+
+        .pc-body { padding: 0; }
+        .pc-info-block { padding: 15px 20px; border-bottom: 1px solid var(--divider-color); }
+        .pc-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 5px; text-transform: lowercase; }
+        .pc-value { font-size: 16px; color: var(--text-color); }
+
+        /* Кнопка закрытия/назад */
+        .close-btn { position: absolute; top: 15px; left: 15px; background: rgba(0,0,0,0.3); border: none; color: white; border-radius: 50%; width: 35px; height: 35px; font-size: 20px; cursor: pointer; transition: 0.2s;}
+        .close-btn:hover { background: rgba(0,0,0,0.5); }
+    </style>
+</head>
+<body class="dark-theme">
+
+    <div class="profile-card">
+        <div class="pc-header">
+            <button class="close-btn" onclick="window.close()">✕</button>
+            <div class="pc-avatar">👤</div>
+            <div class="pc-name" id="vp-name">Загрузка...</div>
+            <div class="pc-tag" id="vp-tag">@tag</div>
+        </div>
+        <div class="pc-body">
+            <div class="pc-info-block">
+                <div class="pc-label">мобильный</div>
+                <div class="pc-value" id="vp-phone">...</div>
+            </div>
+            <div class="pc-info-block">
+                <div class="pc-label">о себе</div>
+                <div class="pc-value" id="vp-bio">...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- ЗАЩИТА АВТОРИЗАЦИЕЙ ---
+if (!localStorage.getItem('mute_auth_token')) {
+    window.location.href = '/auth';
+}
+
+        window.onload = async function() {
+            try {
+                const response = await fetch('/api/profile');
+                const data = await response.json();
+
+                // Тема
+                if (data.theme === 'light') { document.body.classList.add('light-theme'); document.body.classList.remove('dark-theme'); }
+
+                // Данные
+                document.getElementById('vp-name').innerText = data.username;
+                document.getElementById('vp-tag').innerText = data.tag;
+                document.getElementById('vp-bio').innerText = data.bio || 'Нет описания';
+                document.getElementById('vp-phone').innerText = data.phone_visible ? data.phone : 'Скрыто';
+
+            } catch (error) {
+                console.error("Ошибка загрузки профиля");
+            }
+        };
+    </script>
+</body>
+</html>
